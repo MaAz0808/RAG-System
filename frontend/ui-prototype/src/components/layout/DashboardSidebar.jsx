@@ -29,19 +29,19 @@ const navigation = [
     name: "AI Assistant",
     path: "/dashboard/chat",
     icon: MessageSquare,
-    available: false,
+    available: true,
   },
   {
     name: "Chat History",
     path: "/dashboard/history",
     icon: History,
-    available: false,
+    available: true,
   },
   {
     name: "Analytics",
     path: "/dashboard/analytics",
     icon: BarChart3,
-    available: false,
+    available: true,
   },
   {
     name: "Settings",

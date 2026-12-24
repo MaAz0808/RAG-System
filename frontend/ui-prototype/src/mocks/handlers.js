@@ -2,6 +2,8 @@
 import { http, HttpResponse, delay } from "msw";
 import { getUsers, saveUsers } from "./mockData";
 import { documentHandlers } from "./documentHandlers";
+import { chatHandlers } from "./chatHandlers";
+import { adminHandlers } from "./adminHandlers";
 
 function publicUser(user) {
   return {
@@ -147,5 +149,13 @@ export const handlers = [
       service: "IntelliStudy API",
     });
   }),
+
+  //document handlers
   ...documentHandlers,
+
+  //chat handlers
+  ...chatHandlers,
+
+  //admin handlers
+  ...adminHandlers,
 ];

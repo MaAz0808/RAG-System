@@ -1,52 +1,25 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
+  Files,
   FileText,
-  MessageSquare,
-  CircleCheck,
-  Activity,
-  CloudUpload,
+  HardDrive,
+  Layers,
+  Upload,
   ArrowUpRight,
-  BookOpen,
+  MessageSquare,
+  RefreshCw,
+  AlertCircle,
 } from "lucide-react";
 
 import useAuth from "../../hooks/useAuth";
+import { documentService } from "../../services/documentService";
+import formatFileSize from "../../utils/formatFileSize";
 
-const stats = [
-  {
-    label: "Total documents",
-    value: "—",
-    icon: FileText,
-    color: "bg-indigo-500/10 text-[var(--workspace-accent)]",
-  },
-  {
-    label: "Conversations",
-    value: "—",
-    icon: MessageSquare,
-    color: "bg-blue-500/10 text-[var(--workspace-blue)]",
-  },
-  {
-    label: "Ready to study",
-    value: "—",
-    icon: CircleCheck,
-    color: "bg-emerald-500/10 text-[var(--workspace-success)]",
-  },
-  {
-    label: "Recent activity",
-    value: "—",
-    icon: Activity,
-    color: "bg-amber-500/10 text-[var(--workspace-warning)]",
-  },
-];
-
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  color,
-}) {
+function StatCard({ label, value, icon: Icon, color, loading }) {
   return (
-    <article className="rounded-2xl border border-[var(--workspace-border)] bg-[var(--workspace-surface)] p-5 transition-colors hover:border-[var(--workspace-border-hover)]">
+    <article className="rounded-2xl border border-[var(--workspace-border)] bg-[var(--workspace-surface)] p-5">
 
       <div className={`mb-5 inline-flex rounded-xl p-3 ${color}`}>
         <Icon size={22} />
@@ -56,9 +29,13 @@ function StatCard({
         {label}
       </p>
 
-      <h3 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--workspace-text)]">
-        {value}
-      </h3>
+      {loading ? (
+        <div className="mt-3 h-8 w-24 animate-pulse rounded-md bg-[var(--workspace-hover)]" />
+      ) : (
+        <h3 className="mt-2 text-3xl font-semibold tracking-tight">
+          {value}
+        </h3>
+      )}
 
     </article>
   );
@@ -66,6 +43,75 @@ function StatCard({
 
 export default function Dashboard() {
   const { user } = useAuth();
+
+  const [documents, setDocuments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    documentService
+      .getDocuments({ signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setDocuments(data);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setError("Unable to load dashboard statistics.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  function refreshDashboard() {
+    setLoading(true);
+    setError("");
+    setReloadKey((previous) => previous + 1);
+  }
+
+  // Calculate statistics from available documents.
+
+  const totalDocuments = documents.length;
+
+  const totalSize = documents.reduce(
+    (total, document) => total + document.size,
+    0
+  );
+
+  const totalPdfs = documents.filter(
+    (document) => document.category === "PDF"
+  ).length;
+
+  const totalCategories = new Set(
+    documents.map(
+      (document) => document.category || "OTHER"
+    )
+  ).size;
+
+  const uploadedDocuments = documents.filter(
+    (document) => document.status === "UPLOADED"
+  ).length;
+
+  const readyDocuments = documents.filter(
+    (document) => document.status === "READY"
+  ).length;
+
+  const recentDocuments = [...documents]
+    .sort(
+      (a, b) =>
+        new Date(b.uploadedAt) - new Date(a.uploadedAt)
+    )
+    .slice(0, 5);
 
   const hour = new Date().getHours();
 
@@ -79,150 +125,307 @@ export default function Dashboard() {
   const firstName =
     user?.name?.trim().split(" ")[0] || "there";
 
+  const stats = [
+    {
+      label: "Total documents",
+      value: totalDocuments,
+      icon: Files,
+      color:
+        "bg-indigo-500/10 text-[var(--workspace-accent)]",
+    },
+    {
+      label: "Storage used",
+      value: formatFileSize(totalSize),
+      icon: HardDrive,
+      color:
+        "bg-emerald-500/10 text-[var(--workspace-success)]",
+    },
+    {
+      label: "PDF documents",
+      value: totalPdfs,
+      icon: FileText,
+      color:
+        "bg-amber-500/10 text-[var(--workspace-warning)]",
+    },
+    {
+      label: "File categories",
+      value: totalCategories,
+      icon: Layers,
+      color:
+        "bg-blue-500/10 text-[var(--workspace-blue)]",
+    },
+  ];
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
 
-      {/* Personalized welcome */}
+      {/* Welcome section */}
 
-      <section className="flex flex-wrap items-end justify-between gap-4">
+      <section className="flex flex-wrap items-center justify-between gap-4">
 
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--workspace-text)] md:text-3xl">
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
             {greeting}, {firstName}
           </h1>
 
-          <p className="mt-2 text-sm text-[var(--workspace-muted)] md:text-base">
-            Pick up where you left off, or explore something new today.
+          <p className="mt-2 text-sm text-[var(--workspace-muted)]">
+            Manage your resources and continue learning.
           </p>
         </div>
 
-        <Link
-          to="/features"
-          className="flex items-center gap-2 text-sm font-medium text-[var(--workspace-accent)] hover:underline"
-        >
-          Explore features
-          <ArrowUpRight size={16} />
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
 
+          <button
+            type="button"
+            title="Refresh dashboard"
+            aria-label="Refresh dashboard"
+            disabled={loading}
+            onClick={refreshDashboard}
+            className="rounded-xl border border-[var(--workspace-border)] p-3 hover:bg-[var(--workspace-hover)] disabled:opacity-50"
+          >
+            <RefreshCw
+              size={18}
+              className={loading ? "animate-spin" : ""}
+            />
+          </button>
+
+          <Link
+            to="/dashboard/documents"
+            className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
+          >
+            <Upload size={18} />
+            Upload files
+          </Link>
+
+        </div>
       </section>
 
-      {/* Dashboard statistics */}
+      {/* Error message */}
+
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/5 p-4"
+        >
+          <AlertCircle size={20} className="text-red-500" />
+
+          <p className="flex-1 text-sm">{error}</p>
+
+          <button
+            type="button"
+            onClick={refreshDashboard}
+            className="text-sm font-medium text-[var(--workspace-accent)]"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Statistics cards */}
 
       <section>
+        <h2 className="mb-4 text-lg font-semibold">
+          Your learning at a glance
+        </h2>
 
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">
-            Your learning at a glance
-          </h2>
-
-          <span className="text-xs text-[var(--workspace-muted)]">
-            Statistics not connected yet
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
           {stats.map((stat) => (
             <StatCard
               key={stat.label}
               {...stat}
+              value={error ? "—" : stat.value}
+              loading={loading}
             />
           ))}
 
         </div>
       </section>
 
-      {/* Main dashboard content */}
+      <div className="grid items-start gap-6 xl:grid-cols-[1.5fr_1fr]">
 
-      <div className="grid items-stretch gap-6 xl:grid-cols-[1.4fr_1fr]">
+        {/* Recent documents */}
 
-        {/* Documents */}
+        <section className="overflow-hidden rounded-2xl border border-[var(--workspace-border)] bg-[var(--workspace-surface)]">
 
-        <section className="flex flex-col overflow-hidden rounded-2xl border border-[var(--workspace-border)] bg-[var(--workspace-surface)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--workspace-border)] p-5">
 
-          <div className="border-b border-[var(--workspace-border)] p-5">
-            <h2 className="text-lg font-semibold">
-              Your documents
-            </h2>
+            <div>
+              <h2 className="text-lg font-semibold">
+                Recent documents
+              </h2>
 
-            <p className="mt-1 text-sm text-[var(--workspace-muted)]">
-              Keep your learning materials in one place.
-            </p>
-          </div>
-
-          <div className="flex min-h-72 flex-1 flex-col items-center justify-center p-8 text-center">
-
-            <div className="mb-5 rounded-2xl border border-indigo-500/20 bg-indigo-500/10 p-4 text-[var(--workspace-accent)]">
-              <CloudUpload size={30} />
+              <p className="mt-1 text-sm text-[var(--workspace-muted)]">
+                Your latest uploaded resources.
+              </p>
             </div>
 
-            <h3 className="text-base font-semibold">
-              Your library starts here
-            </h3>
-
-            <p className="mt-2 max-w-xs text-sm leading-relaxed text-[var(--workspace-muted)]">
-              Once document upload is available, you can add PDFs,
-              organize study materials and ask questions about them.
-            </p>
+            <Link
+              to="/dashboard/documents"
+              className="flex items-center gap-1 text-sm font-medium text-[var(--workspace-accent)] hover:underline"
+            >
+              View all
+              <ArrowUpRight size={16} />
+            </Link>
 
           </div>
+
+          {loading ? (
+            <div className="space-y-3 p-5">
+
+              {[1, 2, 3].map((item) => (
+                <div
+                  key={item}
+                  className="h-14 animate-pulse rounded-lg bg-[var(--workspace-hover)]"
+                />
+              ))}
+
+            </div>
+
+          ) : error ? (
+
+            <p className="p-8 text-center text-sm text-[var(--workspace-muted)]">
+              Documents could not be loaded.
+            </p>
+
+          ) : recentDocuments.length === 0 ? (
+
+            <div className="p-10 text-center">
+
+              <Files
+                size={36}
+                className="mx-auto text-[var(--workspace-muted)]"
+              />
+
+              <h3 className="mt-4 font-semibold">
+                No documents yet
+              </h3>
+
+              <p className="mt-2 text-sm text-[var(--workspace-muted)]">
+                Upload your first learning resource.
+              </p>
+
+              <Link
+                to="/dashboard/documents"
+                className="mt-4 inline-block text-sm font-medium text-[var(--workspace-accent)]"
+              >
+                Upload a file
+              </Link>
+
+            </div>
+
+          ) : (
+
+            <div className="divide-y divide-[var(--workspace-border)]">
+
+              {recentDocuments.map((document) => (
+                <div
+                  key={document.id}
+                  className="flex items-center gap-3 p-4"
+                >
+
+                  <div className="shrink-0 rounded-xl bg-indigo-500/10 p-3 text-[var(--workspace-accent)]">
+                    <FileText size={21} />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+
+                    <p
+                      title={document.name}
+                      className="truncate text-sm font-medium"
+                    >
+                      {document.name}
+                    </p>
+
+                    <p className="mt-1 text-xs text-[var(--workspace-muted)]">
+                      {formatFileSize(document.size)}
+                      {" · "}
+                      {document.category || "OTHER"}
+                    </p>
+
+                  </div>
+
+                  <span className="shrink-0 rounded-full bg-blue-500/10 px-3 py-1 text-xs font-medium text-[var(--workspace-blue)]">
+                    {document.status === "UPLOADED"
+                      ? "Uploaded"
+                      : document.status}
+                  </span>
+
+                </div>
+              ))}
+
+            </div>
+
+          )}
+
         </section>
 
-        {/* Recent conversations */}
+        <div className="space-y-6">
 
-        <section className="flex flex-col overflow-hidden rounded-2xl border border-[var(--workspace-border)] bg-[var(--workspace-surface)]">
+          {/* Document processing status */}
 
-          <div className="border-b border-[var(--workspace-border)] p-5">
+          <section className="rounded-2xl border border-[var(--workspace-border)] bg-[var(--workspace-surface)] p-5">
+
+            <h2 className="text-lg font-semibold">
+              Document status
+            </h2>
+
+            <div className="mt-5 space-y-4">
+
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-[var(--workspace-muted)]">
+                  Uploaded
+                </p>
+
+                <span className="font-semibold text-[var(--workspace-blue)]">
+                  {loading || error ? "—" : uploadedDocuments}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-[var(--workspace-muted)]">
+                  Ready for AI queries
+                </p>
+
+                <span className="font-semibold text-[var(--workspace-success)]">
+                  {loading || error ? "—" : readyDocuments}
+                </span>
+              </div>
+
+            </div>
+
+            <p className="mt-5 rounded-xl bg-[var(--workspace-hover)] p-3 text-xs leading-relaxed text-[var(--workspace-muted)]">
+              AI document processing is not connected yet.
+              Uploaded files are available in your library.
+            </p>
+
+          </section>
+
+          {/* Recent conversations */}
+
+          <section className="rounded-2xl border border-[var(--workspace-border)] bg-[var(--workspace-surface)] p-5">
+
             <h2 className="text-lg font-semibold">
               Recent conversations
             </h2>
 
-            <p className="mt-1 text-sm text-[var(--workspace-muted)]">
-              Continue previous study sessions.
-            </p>
-          </div>
+            <div className="py-8 text-center">
 
-          <div className="flex min-h-72 flex-1 flex-col items-center justify-center p-8 text-center">
+              <MessageSquare
+                size={32}
+                className="mx-auto text-[var(--workspace-muted)]"
+              />
 
-            <div className="mb-5 rounded-2xl bg-[var(--workspace-hover)] p-4 text-[var(--workspace-muted)]">
-              <MessageSquare size={30} />
+              <p className="mt-3 text-sm text-[var(--workspace-muted)]">
+                Conversations will appear here after
+                the chat module is connected.
+              </p>
+
             </div>
+          </section>
 
-            <h3 className="text-base font-semibold">
-              No conversations yet
-            </h3>
-
-            <p className="mt-2 max-w-xs text-sm leading-relaxed text-[var(--workspace-muted)]">
-              Your study conversations will appear here when
-              the chat module is connected.
-            </p>
-
-          </div>
-        </section>
-
+        </div>
       </div>
-
-      {/* Learning tip */}
-
-      <section className="flex items-start gap-4 rounded-2xl border border-indigo-500/15 bg-indigo-500/5 p-5">
-
-        <div className="shrink-0 rounded-xl bg-indigo-500/10 p-3 text-[var(--workspace-accent)]">
-          <BookOpen size={22} />
-        </div>
-
-        <div>
-          <h3 className="font-semibold text-[var(--workspace-accent)]">
-            A better way to study
-          </h3>
-
-          <p className="mt-1 text-sm leading-relaxed text-[var(--workspace-muted)]">
-            Break complex topics into smaller questions and review
-            supporting sources to build a deeper understanding.
-          </p>
-        </div>
-
-      </section>
-
     </div>
   );
 }

@@ -1,57 +1,101 @@
-
 import { Link } from "react-router-dom";
-import Logo from "../common/Logo";
+import { BookOpen } from "lucide-react";
+
+import useAuth from "../../hooks/useAuth";
+
+const links = [
+  { name: "Home", path: "/" },
+  { name: "Features", path: "/features" },
+  { name: "About", path: "/about" },
+];
 
 export default function Footer() {
+  const { user } = useAuth();
+
+  const workspacePath =
+    user?.role === "ADMIN"
+      ? "/admin/dashboard"
+      : "/dashboard";
+
   return (
-    <footer className="border-t border-slate-800
-                       bg-slate-950 px-6 py-12">
+    <footer className="border-t border-slate-200 bg-white">
 
-      <div className="mx-auto grid max-w-7xl gap-10
-                      md:grid-cols-3">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-6 py-8 sm:px-8 xl:px-10">
 
-        <div>
-          <Logo />
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2.5"
+        >
 
-          <p className="mt-4 max-w-sm text-sm leading-7
-                        text-slate-400">
-            IntelliStudy is an AI-powered document learning
-            platform designed to make studying smarter,
-            faster and more interactive.
-          </p>
-        </div>
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
+            <BookOpen size={20} />
+          </div>
 
-        <div className="flex flex-col gap-3 text-slate-400">
-          <h3 className="font-semibold text-white">
-            Platform
-          </h3>
-
-          <Link to="/">Home</Link>
-          <Link to="/features">Features</Link>
-          <Link to="/about">About Us</Link>
-        </div>
-
-        <div className="flex flex-col gap-3 text-slate-400">
-          <h3 className="font-semibold text-white">
-            Get Started
-          </h3>
-
-          <Link to="/login">Sign In</Link>
-          <Link to="/register">Create Account</Link>
-
-          <span className="text-sm">
-            Retrieval-Augmented Generation
+          <span className="text-lg font-bold text-slate-900">
+            Intelli<span className="text-indigo-600">Study</span>
           </span>
+
+        </Link>
+
+        <nav
+          aria-label="Footer navigation"
+          className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-600"
+        >
+
+          {links.map((link) => (
+            <Link
+              key={link.path}
+              to={link.path}
+              className="transition hover:text-indigo-600"
+            >
+              {link.name}
+            </Link>
+          ))}
+
+        </nav>
+
+        <div className="flex flex-wrap items-center gap-5 text-sm">
+
+          {user ? (
+            <Link
+              to={workspacePath}
+              className="font-medium text-indigo-600 hover:text-indigo-800"
+            >
+              Open workspace
+            </Link>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="text-slate-600 hover:text-indigo-600"
+              >
+                Sign in
+              </Link>
+
+              <Link
+                to="/register"
+                className="font-medium text-indigo-600 hover:text-indigo-800"
+              >
+                Create account
+              </Link>
+            </>
+          )}
+
         </div>
 
       </div>
 
-      <div className="mx-auto mt-10 max-w-7xl border-t
-                      border-slate-800 pt-6 text-center
-                      text-sm text-slate-500">
+      <div className="border-t border-slate-100">
 
-        © {new Date().getFullYear()} IntelliStudy.
-        All rights reserved.
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-4 text-xs text-slate-500 sm:px-8 xl:px-10">
+
+          <p>
+            © {new Date().getFullYear()} IntelliStudy
+          </p>
+
+          <p>Academic project · Frontend prototype</p>
+
+        </div>
 
       </div>
 
